@@ -428,53 +428,6 @@ function resizeDragLayer(){
   dragCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
-function checkDragScale(){
-  const gameRect = canvas.getBoundingClientRect();
-  const dragRect = dragCanvas.getBoundingClientRect();
-
-  let debugBox = document.getElementById('debugBox');
-
-  if (!debugBox) {
-    debugBox = document.createElement('div');
-    debugBox.id = 'debugBox';
-    debugBox.style.cssText = `
-      position:fixed;
-      top:10px;
-      left:10px;
-      z-index:99999;
-      background:#fff;
-      color:#000;
-      font-size:12px;
-      line-height:1.5;
-      padding:10px;
-      border:1px solid #888;
-      border-radius:8px;
-      pointer-events:none;
-    `;
-    document.body.appendChild(debugBox);
-  }
-
-  debugBox.textContent =
-`game left: ${gameRect.left.toFixed(2)}
-game right: ${gameRect.right.toFixed(2)}
-game width: ${gameRect.width.toFixed(2)}
-
-drag left: ${dragRect.left.toFixed(2)}
-drag right: ${dragRect.right.toFixed(2)}
-drag width: ${dragRect.width.toFixed(2)}
-
-left difference: ${(gameRect.left - dragRect.left).toFixed(2)}
-
-game top: ${gameRect.top.toFixed(2)}
-game height: ${gameRect.height.toFixed(2)}
-drag top: ${dragRect.top.toFixed(2)}
-drag height: ${dragRect.height.toFixed(2)}
-
-layoutWidth: ${layoutWidth.toFixed(2)}
-scaleX: ${(gameRect.width / layoutWidth).toFixed(4)}
-scaleY: ${(gameRect.height / layoutHeight).toFixed(4)}`;
-}
-
 const pieceTexture=new Image(),boardTexture=new Image();
 pieceTexture.src='assets/piece-texture.png';boardTexture.src='assets/board-texture.png';
 let assetsReady=0;[pieceTexture,boardTexture].forEach(img=>img.onload=()=>{assetsReady++;draw();});
@@ -1361,7 +1314,6 @@ canvas.addEventListener('pointerdown',e=>{
  e.preventDefault();
 
  const pt=point(e);
- checkDragScale();
  const hit=getPieceAt(pt.x,pt.y);
 
  if(!hit){
