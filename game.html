@@ -1573,7 +1573,6 @@ if ('serviceWorker' in navigator) {
 const audioContext = new (window.AudioContext || window.webkitAudioContext)();
 
 window.playPentominoSound = function(file) {
- alert('新しい音のコードです');
   if (audioContext.state === 'suspended') {
     audioContext.resume();
   }
