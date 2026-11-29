@@ -1581,46 +1581,85 @@ window.playPentominoSound = function(file) {
 
   const now = audioContext.currentTime;
 
-  const osc1 = audioContext.createOscillator();
-  const osc2 = audioContext.createOscillator();
-  const filter = audioContext.createBiquadFilter();
-  const gain = audioContext.createGain();
+  // ① 柔らかい低音
+  const low = audioContext.createOscillator();
+  const lowGain = audioContext.createGain();
 
-  // 音の重なり
-  osc1.type = 'triangle';
-  osc2.type = 'sine';
+  low.type = 'sine';
+  low.frequency.setValueAtTime(115, now);
+  low.frequency.exponentialRampToValueAtTime(72, now + 0.12);
+  low.frequency.exponentialRampToValueAtTime(92, now + 0.28);
 
-  // むにゅっと沈んで、少し戻る音程
-  osc1.frequency.setValueAtTime(250, now);
-  osc1.frequency.exponentialRampToValueAtTime(125, now + 0.12);
-  osc1.frequency.exponentialRampToValueAtTime(165, now + 0.30);
+  lowGain.gain.setValueAtTime(0.0001, now);
+  lowGain.gain.exponentialRampToValueAtTime(0.24, now + 0.015);
+  lowGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
 
-  osc2.frequency.setValueAtTime(370, now);
-  osc2.frequency.exponentialRampToValueAtTime(185, now + 0.12);
-  osc2.frequency.exponentialRampToValueAtTime(235, now + 0.30);
+  low.connect(lowGain);
+  lowGain.connect(audioContext.destination);
 
-  // 丸く柔らかい音にする
-  filter.type = 'lowpass';
-  filter.frequency.setValueAtTime(900, now);
-  filter.frequency.linearRampToValueAtTime(450, now + 0.30);
-  filter.Q.value = 1.2;
+  // ② ゴムのような弾力のある中音
+  const mid = audioContext.createOscillator();
+  const midGain = audioContext.createGain();
+  const midFilter = audioContext.createBiquadFilter();
 
-  // 音量の変化
-  gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(0.28, now + 0.025);
-  gain.gain.setValueAtTime(0.20, now + 0.10);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
+  mid.type = 'triangle';
+  mid.frequency.setValueAtTime(190, now);
+  mid.frequency.exponentialRampToValueAtTime(105, now + 0.13);
+  mid.frequency.exponentialRampToValueAtTime(135, now + 0.29);
 
-  osc1.connect(filter);
-  osc2.connect(filter);
-  filter.connect(gain);
-  gain.connect(audioContext.destination);
+  midFilter.type = 'lowpass';
+  midFilter.frequency.setValueAtTime(650, now);
+  midFilter.Q.value = 1.5;
 
-  osc1.start(now);
-  osc2.start(now);
+  midGain.gain.setValueAtTime(0.0001, now);
+  midGain.gain.exponentialRampToValueAtTime(0.16, now + 0.02);
+  midGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.32);
 
-  osc1.stop(now + 0.37);
-  osc2.stop(now + 0.37);
+  mid.connect(midFilter);
+  midFilter.connect(midGain);
+  midGain.connect(audioContext.destination);
+
+  // ③ むにゅっとした摩擦音
+  const noiseBuffer = audioContext.createBuffer(
+    1,
+    Math.floor(audioContext.sampleRate * 0.12),
+    audioContext.sampleRate
+  );
+
+  const data = noiseBuffer.getChannelData(0);
+
+  for (let i = 0; i < data.length; i++) {
+    data[i] = Math.random() * 2 - 1;
+  }
+
+  const noise = audioContext.createBufferSource();
+  const noiseFilter = audioContext.createBiquadFilter();
+  const noiseGain = audioContext.createGain();
+
+  noise.buffer = noiseBuffer;
+
+  noiseFilter.type = 'bandpass';
+  noiseFilter.frequency.setValueAtTime(750, now);
+  noiseFilter.frequency.exponentialRampToValueAtTime(350, now + 0.10);
+  noiseFilter.Q.value = 0.8;
+
+  noiseGain.gain.setValueAtTime(0.0001, now);
+  noiseGain.gain.exponentialRampToValueAtTime(0.055, now + 0.01);
+  noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+
+  noise.connect(noiseFilter);
+  noiseFilter.connect(noiseGain);
+  noiseGain.connect(audioContext.destination);
+
+  // 再生
+  low.start(now);
+  mid.start(now);
+  noise.start(now);
+
+  low.stop(now + 0.35);
+  mid.stop(now + 0.33);
+  noise.stop(now + 0.13);
+ alert('新しい音のコードです');
 };
 </script>
 
