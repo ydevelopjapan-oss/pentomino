@@ -101,18 +101,6 @@ canvas{display:block;width:100%;height:auto;touch-action:none;user-select:none;-
   align-items: center;
   justify-content: center;
 }
-#dragLayer{
-  position:absolute;
-  left:0;
-  top:0;
-  right:auto;
-  bottom:auto;
-  width:100%;
-  height:100%;
-  z-index:2;
-  pointer-events:none;
-}
-
 .answer-counter{
   z-index:3;
 }
@@ -385,12 +373,6 @@ body.popup-open{
 (() => {
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
 const stage=canvas.parentElement;
-
-const dragCanvas=document.createElement('canvas');
-dragCanvas.id='dragLayer';
-stage.appendChild(dragCanvas);
-
-const dragCtx=dragCanvas.getContext('2d');
 stage.addEventListener('contextmenu', e => {
   e.preventDefault();
 }, true);
@@ -399,36 +381,13 @@ stage.addEventListener('selectstart', e => {
   e.preventDefault();
 });
 // Safariの長押しメニュー・選択動作を抑制
-[canvas, dragCanvas].forEach(el=>{
-  el.addEventListener('contextmenu',e=>{
-    e.preventDefault();
-  });
-
-  el.addEventListener('selectstart',e=>{
-    e.preventDefault();
-  });
+canvas.addEventListener('contextmenu',e=>{
+  e.preventDefault();
 });
 
-function resizeDragLayer(){
-  const gameRect = canvas.getBoundingClientRect();
-  const stageRect = stage.getBoundingClientRect();
-
-  const left =
-    gameRect.left - stageRect.left - stage.clientLeft;
-
-  const top =
-    gameRect.top - stageRect.top - stage.clientTop;
-
-  dragCanvas.style.left = left + 'px';
-  dragCanvas.style.top = top + 'px';
-  dragCanvas.style.width = gameRect.width + 'px';
-  dragCanvas.style.height = gameRect.height + 'px';
-
-  dragCanvas.width = Math.round(gameRect.width * dpr);
-  dragCanvas.height = Math.round(gameRect.height * dpr);
-
-  dragCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-}
+canvas.addEventListener('selectstart',e=>{
+  e.preventDefault();
+});
 
 const pieceTexture=new Image(),boardTexture=new Image();
 pieceTexture.src='assets/piece-texture.png';boardTexture.src='assets/board-texture.png';
@@ -671,7 +630,6 @@ function resize() {
     canvas.style.height=layoutHeight+'px';
   }
   ctx.setTransform(dpr,0,0,dpr,0,0);
-resizeDragLayer();
 draw();
 }
 function trayOrigin(p) {
@@ -791,7 +749,6 @@ function adjustColor(hex, amount) {
 
 function draw(){
  ctx.clearRect(0,0,layoutWidth,layoutHeight);
- dragCtx.clearRect(0,0,stage.clientWidth,stage.clientHeight);
  // Board: ivory board surface, fine grid and a narrow soft rim.
  const bw=COLS*cell,bh=ROWS*cell;
  ctx.save();ctx.shadowColor='rgba(82,76,65,.15)';ctx.shadowBlur=10;ctx.shadowOffsetY=3;
@@ -849,34 +806,22 @@ function draw(){
   if(selected===p){const d=dims(p.cells);ctx.strokeStyle='#9a9a91';ctx.lineWidth=1.5;ctx.setLineDash([3,3]);ctx.strokeRect(o.x-3,o.y-3,d.w*mini+6,d.h*mini+6);ctx.setLineDash([]);}
  }
   if(drag){
-   const p=drag.piece;
+    const p=drag.piece;
 
-   // ゲームキャンバスとドラッグキャンバスの位置・倍率を取得
-   const gameRect=canvas.getBoundingClientRect();
-   const dragRect=dragCanvas.getBoundingClientRect();
+    // ピースの左上位置（ゲーム座標）
+    const gx=drag.pointerX-(drag.grabX+drag.grabRatioX)*cell;
+    const gy=drag.pointerY-(drag.grabY+drag.grabRatioY)*cell;
 
-   const scaleX=gameRect.width/layoutWidth;
-   const scaleY=gameRect.height/layoutHeight;
-
-   // ピースの左上位置（ゲーム座標）
-   const gx=drag.pointerX-(drag.grabX+drag.grabRatioX)*cell;
-   const gy=drag.pointerY-(drag.grabY+drag.grabRatioY)*cell;
-
-   // ドラッグキャンバス上の座標に変換
-   const x=gameRect.left-dragRect.left+gx*scaleX;
-   const y=gameRect.top-dragRect.top+gy*scaleY;
-
-   // ドラッグ専用キャンバスに描画
-   drawPiece(
-     p.cells,
-     x,
-     y,
-     cell*scaleX,
-     p.color,
-     .9,
-     dragCtx
-   );
- }
+    // ゲームキャンバスに直接描画
+    drawPiece(
+      p.cells,
+      gx,
+      gy,
+      cell,
+      p.color,
+      .9
+    );
+  }
  updateStatus();
 }
 // ==============================
