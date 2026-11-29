@@ -48,6 +48,7 @@ canvas{display:block;width:100%;height:auto;touch-action:none;user-select:none;-
   align-items:center;
   justify-content:center;
   overflow:hidden;
+  padding:0;
  }
  .header{margin:0 2px 5px;align-items:flex-start}
  h1{font-size:18px}
@@ -58,12 +59,12 @@ canvas{display:block;width:100%;height:auto;touch-action:none;user-select:none;-
  button.reset{margin-left:0}
  #status{grid-column:1/-1;margin:0;text-align:center;font-size:12px}
   #game{
-  width:auto !important;
-  height:auto !important;
-  max-width:100%;
-  max-height:100%;
+  width:100% !important;
+  height:100% !important;
+  max-width:none;
+  max-height:none;
  }
- .stage{padding:4px;border-radius:14px}
+ .stage{border-radius:14px}
  .help{display:none}
 }
  .logo {
@@ -293,13 +294,14 @@ body.popup-open{
     align-items:center;
     justify-content:center;
     overflow:hidden;
+    padding:0;
   }
 
   #game{
-    width:auto !important;
-    height:auto !important;
-    max-width:100%;
-    max-height:100%;
+    width:100% !important;
+    height:100% !important;
+    max-width:none;
+    max-height:none;
   }
 
 }
@@ -634,21 +636,40 @@ function rotate(cells){return normalize(cells.map(([x,y])=>[-y,x]));}
 function flip(cells){return normalize(cells.map(([x,y])=>[-x,y]));}
 function dims(cells){const b=bounds(cells);return{w:b.maxX-b.minX+1,h:b.maxY-b.minY+1};}
 function resize() {
-  const width=Math.max(260,Math.min(canvas.parentElement.clientWidth-8,860));
-  layoutWidth=width;
   const isMobile=window.matchMedia('(max-width: 600px)').matches;
+
+  if(isMobile){
+    layoutWidth=stage.clientWidth;
+    layoutHeight=stage.clientHeight;
+  }else{
+    const width=Math.max(260,Math.min(canvas.parentElement.clientWidth-8,860));
+    layoutWidth=width;
+  }
   trayCols=isMobile?4:6;
   dpr=window.devicePixelRatio||1;
   cell=Math.min(isMobile?36:54,(layoutWidth-(isMobile?14:34))/COLS);
   mini=isMobile?Math.max(10,Math.min(14,cell*.48)):Math.max(12,Math.min(25,cell*.48));
   boardY=isMobile?18:44;
-  trayY=boardY+ROWS*cell+(isMobile?34:58);
+    trayY=boardY+ROWS*cell+(isMobile?34:58);
   const trayRows=Math.ceil(pieces.length/trayCols);
   const rowStep=5*mini+(isMobile?25:30);
-  layoutHeight=trayY+trayRows*rowStep+(isMobile?14:24);
+
+  if(!isMobile){
+    layoutHeight=trayY+trayRows*rowStep+(isMobile?14:24);
+  }
+
   boardX=(layoutWidth-COLS*cell)/2+4;
-  canvas.width=Math.round(layoutWidth*dpr);canvas.height=Math.round(layoutHeight*dpr);
-  canvas.style.width=layoutWidth+'px';canvas.style.height=layoutHeight+'px';
+
+  canvas.width=Math.round(layoutWidth*dpr);
+  canvas.height=Math.round(layoutHeight*dpr);
+
+  if(isMobile){
+    canvas.style.width='100%';
+    canvas.style.height='100%';
+  }else{
+    canvas.style.width=layoutWidth+'px';
+    canvas.style.height=layoutHeight+'px';
+  }
   ctx.setTransform(dpr,0,0,dpr,0,0);
 resizeDragLayer();
 draw();
