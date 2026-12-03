@@ -366,6 +366,7 @@ body.popup-open{
     <div id="clearControls" class="clear-controls">
       <button id="clearReplay">もう一度再生</button>
       <button id="clearClose">閉じる</button>
+      <button id="clearNext" style="display:none">次のステージへ</button>
     </div>
   </div>
 </div>
@@ -409,7 +410,46 @@ const definitions=[
 ['Z',[[0,0],[1,0],[1,1],[1,2],[2,2]],'#91c9b6']
 ];
 const pieces=definitions.map(([name,cells,color],id)=>({id,name,cells:cells.map(([x,y])=>[x,y]),color,placed:false,x:0,y:0}));
-const COLS=10,ROWS=6;
+
+// ステージ設定
+const params = new URLSearchParams(location.search);
+const requestedStage = Number(params.get('stage') || 1);
+const STAGE_ID = requestedStage === 2 ? 2 : 1;
+const ROCKET_ROWS = [
+  "....PP....",
+  "...ZPPP...",
+  "...ZZZV...",
+  "...WWZV...",
+  "..WWVVVY..",
+  "..WXUUYY..",
+  "..XXXUNY..",
+  "..TXUUNY..",
+  "..TTTFNN..",
+  "..TLFFFN..",
+  "LLLLFIIIII"
+];
+const COLS = 10;
+const ROWS = STAGE_ID === 1 ? ROCKET_ROWS.length : 6;
+const BOARD_CELLS = [];
+const BOARD_MASK = new Set();
+if (STAGE_ID === 1) {
+  ROCKET_ROWS.forEach((row,y) => [...row].forEach((ch,x) => {
+    if (ch !== '.') {
+      BOARD_CELLS.push([x,y]);
+      BOARD_MASK.add(`${x},${y}`);
+    }
+  }));
+} else {
+  for (let y=0; y<ROWS; y++) for (let x=0; x<COLS; x++) {
+    BOARD_CELLS.push([x,y]);
+    BOARD_MASK.add(`${x},${y}`);
+  }
+}
+if (BOARD_CELLS.length !== 60) console.error('盤面マスクのマス数が60ではありません:', BOARD_CELLS.length);
+function boardPath(targetCtx,x,y,size) {
+  targetCtx.beginPath();
+  for (const [cx,cy] of BOARD_CELLS) targetCtx.rect(x+cx*size,y+cy*size,size,size);
+}
 let boardX=0,boardY=0,cell=40,mini=22,trayY=0,trayCols=6,trayGap=0;
 let selected=null,drag=null,layoutWidth=700,layoutHeight=760,dpr=1;
 let history=[];
@@ -423,14 +463,12 @@ function restoreState(state){
 // ゲームデータの保存・復元
 // ==============================
 
-const mode = new URLSearchParams(location.search).get('mode') || 'beginner';
+const mode = params.get('mode') || 'beginner';
 const isBeginner = mode !== 'advanced';
-const STORAGE_KEY = isBeginner
-  ? 'pentomino-beginner-data-v1'
-  : 'pentomino-advanced-data-v1';
+const STORAGE_KEY = `pentomino-${isBeginner ? 'beginner' : 'advanced'}-stage-${STAGE_ID}-data-v1`;
 
-// ゲーム画面にはモード説明を表示しない
-if (!isBeginner) {
+// ステージ1は解答数を表示しない。上級も従来どおり非表示。
+if (!isBeginner || STAGE_ID === 1) {
   document.querySelector('.answer-counter').hidden = true;
 }
 
@@ -474,7 +512,13 @@ async function loadSolutions(){
 function updateAnswerCount(){
   const placed = pieces.filter(p=>p.placed);
 
-  // 上級は解答データを使わず、全ピース配置でクリア演出へ進む
+  // ステージ1はマスク内に12ピースすべてが置かれたらクリア
+  if (STAGE_ID === 1) {
+    if (placed.length === 12 && !clearPopup.classList.contains('show') && !suppressInitialClear) startClearPopup();
+    return;
+  }
+
+  // ステージ2の上級は解答データを使わず、全ピース配置でクリア演出へ進む
   if (!isBeginner) {
     if (placed.length === 12 && !clearPopup.classList.contains('show')&& !suppressInitialClear) {
       startClearPopup();
@@ -530,7 +574,7 @@ function loadGameData(){
     let raw = localStorage.getItem(STORAGE_KEY);
 
     // 旧バージョンの保存データは初級モードへ引き継ぐ
-    if (!raw && isBeginner) {
+    if (!raw && isBeginner && STAGE_ID === 2) {
       raw = localStorage.getItem('pentomino-game-data-v1');
     }
     if(!raw) return;
@@ -596,32 +640,34 @@ function flip(cells){return normalize(cells.map(([x,y])=>[-x,y]));}
 function dims(cells){const b=bounds(cells);return{w:b.maxX-b.minX+1,h:b.maxY-b.minY+1};}
 function resize() {
   const isMobile=window.matchMedia('(max-width: 600px)').matches;
-
   if(isMobile){
     layoutWidth=stage.clientWidth;
     layoutHeight=stage.clientHeight;
   }else{
-    const width=Math.max(260,Math.min(canvas.parentElement.clientWidth-8,860));
-    layoutWidth=width;
+    layoutWidth=Math.max(260,Math.min(canvas.parentElement.clientWidth-8,860));
   }
-  trayCols=isMobile?4:6;
+  trayCols = isMobile ? (STAGE_ID === 1 ? 6 : 4) : 6;
   dpr=window.devicePixelRatio||1;
-  cell=Math.min(isMobile?36:54,(layoutWidth-(isMobile?14:34))/COLS);
-  mini=isMobile?Math.max(10,Math.min(14,cell*.48)):Math.max(12,Math.min(25,cell*.48));
-  boardY=isMobile?18:44;
-    trayY=boardY+ROWS*cell+(isMobile?34:58);
   const trayRows=Math.ceil(pieces.length/trayCols);
-  const rowStep=5*mini+(isMobile?25:30);
+  boardY=isMobile?(STAGE_ID===1?12:18):44;
 
-  if(!isMobile){
-    layoutHeight=trayY+trayRows*rowStep+(isMobile?14:24);
+  if (isMobile && STAGE_ID === 1) {
+    const slot=(layoutWidth-24)/trayCols;
+    mini=Math.max(8,Math.min(12,(slot-8)/5));
+    const rowStep=5*mini+18;
+    const availableCell=(layoutHeight-boardY-18-trayRows*rowStep-12)/ROWS;
+    cell=Math.max(12,Math.min(36,(layoutWidth-34)/COLS,availableCell));
+  } else {
+    cell=Math.min(isMobile?36:54,(layoutWidth-(isMobile?14:34))/COLS);
+    mini=isMobile?Math.max(10,Math.min(14,cell*.48)):Math.max(12,Math.min(25,cell*.48));
   }
-
+  const rowStep=5*mini+(isMobile&&STAGE_ID===1?18:(isMobile?25:30));
+  trayY=boardY+ROWS*cell+(isMobile?(STAGE_ID===1?18:34):58);
+  if(!isMobile) layoutHeight=trayY+trayRows*rowStep+24;
   boardX=(layoutWidth-COLS*cell)/2+4;
 
   canvas.width=Math.round(layoutWidth*dpr);
   canvas.height=Math.round(layoutHeight*dpr);
-
   if(isMobile){
     canvas.style.width='100%';
     canvas.style.height='100%';
@@ -630,13 +676,14 @@ function resize() {
     canvas.style.height=layoutHeight+'px';
   }
   ctx.setTransform(dpr,0,0,dpr,0,0);
-draw();
+  draw();
 }
 function trayOrigin(p) {
   const col=p.id%trayCols,row=Math.floor(p.id/trayCols);
   const slot=(layoutWidth-24)/trayCols;
   const d=dims(p.cells);
-  const rowStep=5*mini+(window.matchMedia('(max-width: 600px)').matches?25:30);
+  const isMobile=window.matchMedia('(max-width: 600px)').matches;
+  const rowStep=5*mini+(isMobile&&STAGE_ID===1?18:(isMobile?25:30));
   return{x:12+col*slot+(slot-d.w*mini)/2,y:trayY+row*rowStep};
 }
 function getPieceAt(px,py){
@@ -749,21 +796,56 @@ function adjustColor(hex, amount) {
 
 function draw(){
  ctx.clearRect(0,0,layoutWidth,layoutHeight);
- // Board: ivory board surface, fine grid and a narrow soft rim.
+ // 盤面はステージごとのマスク形状で描画する
  const bw=COLS*cell,bh=ROWS*cell;
- ctx.save();ctx.shadowColor='rgba(82,76,65,.15)';ctx.shadowBlur=10;ctx.shadowOffsetY=3;
- ctx.fillStyle='#eeeae1';ctx.beginPath();ctx.roundRect(boardX-5,boardY-5,bw+10,bh+10,12);ctx.fill();ctx.restore();
- ctx.save();ctx.beginPath();ctx.roundRect(boardX,boardY,bw,bh,8);ctx.clip();
- ctx.fillStyle='#f8f6f0';ctx.fillRect(boardX,boardY,bw,bh);
- if(boardTexture.complete&&boardTexture.naturalWidth){ctx.globalAlpha=.12;ctx.drawImage(boardTexture,boardX,boardY,bw,bh);ctx.globalAlpha=1;}
+ ctx.save();
+ ctx.shadowColor='rgba(82,76,65,.15)';
+ ctx.shadowBlur=10;
+ ctx.shadowOffsetY=3;
+ boardPath(ctx,boardX-5,boardY-5,cell);
+ ctx.fillStyle='#eeeae1';
+ ctx.fill();
  ctx.restore();
- ctx.strokeStyle='#d5d4ce';ctx.lineWidth=Math.max(1,cell*.025);
- for(let x=0;x<=COLS;x++){ctx.beginPath();ctx.moveTo(boardX+x*cell,boardY);ctx.lineTo(boardX+x*cell,boardY+bh);ctx.stroke();}
- for(let y=0;y<=ROWS;y++){ctx.beginPath();ctx.moveTo(boardX,boardY+y*cell);ctx.lineTo(boardX+bw,boardY+y*cell);ctx.stroke();}
- ctx.strokeStyle='#d6d1c6';ctx.lineWidth=1.2;ctx.beginPath();ctx.roundRect(boardX-1,boardY-1,bw+2,bh+2,8);ctx.stroke();
+
+ ctx.save();
+ boardPath(ctx,boardX,boardY,cell);
+ ctx.clip();
+ ctx.fillStyle='#f8f6f0';
+ for (const [x,y] of BOARD_CELLS) ctx.fillRect(boardX+x*cell,boardY+y*cell,cell,cell);
+ if(boardTexture.complete&&boardTexture.naturalWidth){
+   ctx.globalAlpha=.12;
+   ctx.drawImage(boardTexture,boardX,boardY,bw,bh);
+   ctx.globalAlpha=1;
+ }
+ ctx.restore();
+
+ // 隣接する有効マスの間だけグリッド線を描く
+ ctx.strokeStyle='#d5d4ce';
+ ctx.lineWidth=Math.max(1,cell*.025);
+ for (const [x,y] of BOARD_CELLS) {
+   if (x+1<COLS && BOARD_MASK.has(`${x+1},${y}`)) {
+     ctx.beginPath();ctx.moveTo(boardX+(x+1)*cell,boardY+y*cell);ctx.lineTo(boardX+(x+1)*cell,boardY+(y+1)*cell);ctx.stroke();
+   }
+   if (y+1<ROWS && BOARD_MASK.has(`${x},${y+1}`)) {
+     ctx.beginPath();ctx.moveTo(boardX+x*cell,boardY+(y+1)*cell);ctx.lineTo(boardX+(x+1)*cell,boardY+(y+1)*cell);ctx.stroke();
+   }
+   if (!BOARD_MASK.has(`${x-1},${y}`)) {
+     ctx.beginPath();ctx.moveTo(boardX+x*cell,boardY+y*cell);ctx.lineTo(boardX+x*cell,boardY+(y+1)*cell);ctx.stroke();
+   }
+   if (!BOARD_MASK.has(`${x},${y-1}`)) {
+     ctx.beginPath();ctx.moveTo(boardX+x*cell,boardY+y*cell);ctx.lineTo(boardX+(x+1)*cell,boardY+y*cell);ctx.stroke();
+   }
+   if (!BOARD_MASK.has(`${x+1},${y}`)) {
+     ctx.beginPath();ctx.moveTo(boardX+(x+1)*cell,boardY+y*cell);ctx.lineTo(boardX+(x+1)*cell,boardY+(y+1)*cell);ctx.stroke();
+   }
+   if (!BOARD_MASK.has(`${x},${y+1}`)) {
+     ctx.beginPath();ctx.moveTo(boardX+x*cell,boardY+(y+1)*cell);ctx.lineTo(boardX+(x+1)*cell,boardY+(y+1)*cell);ctx.stroke();
+   }
+ }
  // Tray background
- const trayRows=Math.ceil(pieces.length/trayCols),rowStep=5*mini+(window.matchMedia('(max-width: 600px)').matches?25:30);
- const trayH=trayRows*rowStep-45;
+ const isMobile=window.matchMedia('(max-width: 600px)').matches;
+ const trayRows=Math.ceil(pieces.length/trayCols),rowStep=5*mini+(isMobile&&STAGE_ID===1?18:(isMobile?25:30));
+ const trayH=trayRows*rowStep-(isMobile&&STAGE_ID===1?27:45);
  ctx.save();ctx.shadowColor='rgba(82,76,65,.10)';ctx.shadowBlur=8;ctx.shadowOffsetY=2;ctx.fillStyle='#faf8f2';ctx.strokeStyle='#e5e0d6';ctx.lineWidth=1;
  ctx.beginPath();ctx.roundRect(7,trayY-9,layoutWidth-14,trayH+18,14);ctx.fill();ctx.stroke();ctx.restore();
  // 盤面上のクッションを1個ずつ集める
@@ -941,14 +1023,14 @@ function clearDrawBoard(x,y,cell,t,seamFade){
       for(let xx=0;xx<COLS;xx++){
         if(owner[yy][xx]<0)continue;
 
-        if(xx<COLS-1&&owner[yy][xx]!==owner[yy][xx+1]){
+        if(xx<COLS-1&&BOARD_MASK.has(`${xx+1},${yy}`)&&owner[yy][xx]!==owner[yy][xx+1]){
           clearCtx.beginPath();
           clearCtx.moveTo(x+(xx+1)*cell,y+yy*cell);
           clearCtx.lineTo(x+(xx+1)*cell,y+(yy+1)*cell);
           clearCtx.stroke();
         }
 
-        if(yy<ROWS-1&&owner[yy][xx]!==owner[yy+1][xx]){
+        if(yy<ROWS-1&&BOARD_MASK.has(`${xx},${yy+1}`)&&owner[yy][xx]!==owner[yy+1][xx]){
           clearCtx.beginPath();
           clearCtx.moveTo(x+xx*cell,y+(yy+1)*cell);
           clearCtx.lineTo(x+(xx+1)*cell,y+(yy+1)*cell);
@@ -960,76 +1042,54 @@ function clearDrawBoard(x,y,cell,t,seamFade){
     clearCtx.restore();
   }
 
-  // 完成した長方形を、ひとつの大きなクッションにする
+  // 完成した盤面を、ステージ形状の大きなクッションにまとめる
   if(t>1.8){
     const alpha=clearEase((t-1.8)/0.5);
-    const w=COLS*cell;
-    const h=ROWS*cell;
-    const radius=cell*0.48;
-    const depth=cell*0.13;
-
+    const w=COLS*cell, h=ROWS*cell, depth=cell*0.13;
     clearCtx.save();
     clearCtx.globalAlpha=alpha;
-
-    // 下側の厚み
     clearCtx.save();
     clearCtx.shadowColor="rgba(100,75,35,0.25)";
     clearCtx.shadowBlur=cell*0.28;
     clearCtx.shadowOffsetX=cell*0.04;
     clearCtx.shadowOffsetY=cell*0.13;
-
-    clearRoundedRect(x,y+depth,w,h,radius);
+    boardPath(clearCtx,x,y+depth,cell);
     clearCtx.fillStyle="#c69e58";
     clearCtx.fill();
     clearCtx.restore();
 
-    // クッション本体
     clearCtx.save();
     clearCtx.shadowColor="rgba(120,85,35,0.22)";
     clearCtx.shadowBlur=cell*0.18;
     clearCtx.shadowOffsetX=cell*0.03;
     clearCtx.shadowOffsetY=cell*0.07;
-
-    clearRoundedRect(x,y,w,h,radius);
-
-    const gradient=clearCtx.createLinearGradient(
-      x,y,x+w,y+h
-    );
-
+    boardPath(clearCtx,x,y,cell);
+    const gradient=clearCtx.createLinearGradient(x,y,x+w,y+h);
     gradient.addColorStop(0,"#fff1c4");
     gradient.addColorStop(0.48,"#f4dc9b");
     gradient.addColorStop(1,"#dfbd73");
-
     clearCtx.fillStyle=gradient;
     clearCtx.fill();
     clearCtx.restore();
 
-    // 外周の柔らかな縁取り
-    clearRoundedRect(
-      x+cell*0.025,
-      y+cell*0.025,
-      w-cell*0.05,
-      h-cell*0.05,
-      radius-cell*0.025
-    );
-
+    clearCtx.save();
     clearCtx.strokeStyle="rgba(255,248,220,0.75)";
     clearCtx.lineWidth=cell*0.045;
-    clearCtx.stroke();
-
-    // 表面の控えめな光沢
-    clearRoundedRect(
-      x+cell*0.09,
-      y+cell*0.09,
-      w-cell*0.18,
-      h-cell*0.18,
-      radius-cell*0.09
-    );
-
-    clearCtx.strokeStyle="rgba(255,255,255,0.22)";
-    clearCtx.lineWidth=cell*0.025;
-    clearCtx.stroke();
-
+    for (const [xx,yy] of BOARD_CELLS) {
+      if (!BOARD_MASK.has(`${xx},${yy-1}`)) {
+        clearCtx.beginPath();clearCtx.moveTo(x+xx*cell,y+yy*cell);clearCtx.lineTo(x+(xx+1)*cell,y+yy*cell);clearCtx.stroke();
+      }
+      if (!BOARD_MASK.has(`${xx+1},${yy}`)) {
+        clearCtx.beginPath();clearCtx.moveTo(x+(xx+1)*cell,y+yy*cell);clearCtx.lineTo(x+(xx+1)*cell,y+(yy+1)*cell);clearCtx.stroke();
+      }
+      if (!BOARD_MASK.has(`${xx},${yy+1}`)) {
+        clearCtx.beginPath();clearCtx.moveTo(x+xx*cell,y+(yy+1)*cell);clearCtx.lineTo(x+(xx+1)*cell,y+(yy+1)*cell);clearCtx.stroke();
+      }
+      if (!BOARD_MASK.has(`${xx-1},${yy}`)) {
+        clearCtx.beginPath();clearCtx.moveTo(x+xx*cell,y+yy*cell);clearCtx.lineTo(x+xx*cell,y+(yy+1)*cell);clearCtx.stroke();
+      }
+    }
+    clearCtx.restore();
     clearCtx.restore();
   }
 }
@@ -1141,8 +1201,8 @@ function clearAnimate(now){
   const glow=clearEase((t-1.8)/0.7);
   const textAlpha=clearEase((t-2.5)/0.6);
 
-  const baseW=clearWidth*0.82;
-  const cell=baseW/COLS;
+  const cell=Math.min(clearWidth*0.82/COLS,clearHeight*0.48/ROWS);
+  const baseW=cell*COLS;
   const baseH=cell*ROWS;
 
   let bounce=1;
@@ -1158,7 +1218,7 @@ function clearAnimate(now){
   const size=cell*scale;
 
   const x=(clearWidth-w)/2;
-  const y=clearHeight*0.37-h/2;
+  const y=Math.max(12,clearHeight*0.34-h/2);
 
   if(clearPieces.length){
     clearCtx.save();
@@ -1187,11 +1247,11 @@ function clearAnimate(now){
   }
 
   if(textAlpha>0){
-    const fontSize=Math.max(50,clearWidth*0.20);
+    const fontSize=Math.max(30,Math.min(64,clearWidth*0.13,clearHeight*0.12));
 
     clearDrawPuffyClear(
       clearWidth/2,
-      y+h+fontSize*1,
+      Math.min(clearHeight-fontSize*0.35,y+h+fontSize*0.95),
       fontSize,
       textAlpha,
       t
@@ -1268,6 +1328,16 @@ function closeClearPopup(){
   document.body.classList.remove('popup-open');
 }
 
+const clearNextBtn=document.getElementById('clearNext');
+if (STAGE_ID === 1) {
+  clearNextBtn.style.display='inline-flex';
+  clearNextBtn.addEventListener('click',()=>{
+    const nextParams=new URLSearchParams(location.search);
+    nextParams.set('mode',mode);
+    nextParams.set('stage','2');
+    location.href=`./game.html?${nextParams.toString()}`;
+  });
+}
 document.getElementById('clearReplay').addEventListener('click',clearPlay);
 document.getElementById('clearClose').addEventListener('click',closeClearPopup);
 function updateStatus(){
@@ -1335,7 +1405,7 @@ function finishDrag(e){
  if(!drag)return;const pt=point(e),d=drag,p=d.piece;
  const x=Math.round((pt.x-boardX)/cell-d.grabX-d.grabRatioX);
  const y=Math.round((pt.y-boardY)/cell-d.grabY-d.grabRatioY);
- const valid=p.cells.every(([cx,cy])=>{const bx=x+cx,by=y+cy;if(bx<0||bx>=COLS||by<0||by>=ROWS)return false;return!pieces.some(q=>q!==p&&q.placed&&q.cells.some(([qx,qy])=>q.x+qx===bx&&q.y+qy===by));});
+ const valid=p.cells.every(([cx,cy])=>{const bx=x+cx,by=y+cy;if(bx<0||bx>=COLS||by<0||by>=ROWS||!BOARD_MASK.has(`${bx},${by}`))return false;return!pieces.some(q=>q!==p&&q.placed&&q.cells.some(([qx,qy])=>q.x+qx===bx&&q.y+qy===by));});
  const inside=pt.x>=boardX-5&&pt.x<=boardX+COLS*cell+5&&pt.y>=boardY-5&&pt.y<=boardY+ROWS*cell+5;
  if(valid&&inside){history.push(d.before);p.x=x;p.y=y;p.placed=true;}else if(d.before.pieces[p.id].placed&&pt.y>=trayY){history.push(d.before);p.placed=false;selected=p}else {restoreState(d.before);selected=p;}
  drag=null;
@@ -1381,7 +1451,7 @@ resetBtn.addEventListener('click',()=>{
 undoBtn.addEventListener('click',undo);
 // 前回のゲームデータと解答データを読み込む
 loadGameData();
-if (isBeginner) {
+if (isBeginner && STAGE_ID === 2) {
   loadSolutions();
 } else {
   updateAnswerCount();
