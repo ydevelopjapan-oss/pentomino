@@ -415,6 +415,17 @@ const pieces=definitions.map(([name,cells,color],id)=>({id,name,cells:cells.map(
 const params = new URLSearchParams(location.search);
 const requestedStage = Number(params.get('stage') || 1);
 
+const FISH_ROWS = [
+  "...........#....",
+  "...........#....",
+  "...##########...",
+  "...#############",
+  "...##########...",
+  "...##########...",
+  "#############...",
+  "........#.......",
+  "........#......."
+];
 const ROCKET_ROWS = [
   "....PP....",
   "...ZPPP...",
@@ -432,13 +443,28 @@ const ROCKET_ROWS = [
 // 盤面は文字列の配列で定義する。
 // "." は空白、それ以外の文字は盤面のマスとして扱う。
 const STAGES = {
-  1: {
+ 1: {
+  name: "魚",
+  rows: FISH_ROWS,
+  clearRule: "all-pieces",
+  showAnswerCount: false,
+  solutionFile: null,
+  nextStage: 2,
+  legacyStorage: false,
+  compactMobileLayout: true,
+  mobileTrayCols: 6,
+  mobileBoardTop: 12,
+  mobileRowGap: 18,
+  mobileTrayOffset: 18,
+  mobileTrayHeightTrim: 27
+},
+  2: {
     name: "ロケット",
     rows: ROCKET_ROWS,
     clearRule: "all-pieces",
     showAnswerCount: false,
     solutionFile: null,
-    nextStage: 2,
+    nextStage: 3,
     legacyStorage: false,
     compactMobileLayout: true,
     mobileTrayCols: 6,
@@ -447,7 +473,7 @@ const STAGES = {
     mobileTrayOffset: 18,
     mobileTrayHeightTrim: 27
   },
-  2: {
+  3: {
     name: "長方形",
     rows: Array(6).fill("##########"),
     clearRule: "solution",
