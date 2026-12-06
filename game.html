@@ -414,7 +414,7 @@ const pieces=definitions.map(([name,cells,color],id)=>({id,name,cells:cells.map(
 // ステージ設定
 const params = new URLSearchParams(location.search);
 const requestedStage = Number(params.get('stage') || 1);
-const STAGE_ID = requestedStage === 2 ? 2 : 1;
+
 const ROCKET_ROWS = [
   "....PP....",
   "...ZPPP...",
@@ -428,24 +428,64 @@ const ROCKET_ROWS = [
   "..TLFFFN..",
   "LLLLFIIIII"
 ];
-const COLS = 10;
-const ROWS = STAGE_ID === 1 ? ROCKET_ROWS.length : 6;
+
+// 盤面は文字列の配列で定義する。
+// "." は空白、それ以外の文字は盤面のマスとして扱う。
+const STAGES = {
+  1: {
+    name: "ロケット",
+    rows: ROCKET_ROWS,
+    clearRule: "all-pieces",
+    showAnswerCount: false,
+    solutionFile: null,
+    nextStage: 2,
+    legacyStorage: false,
+    compactMobileLayout: true,
+    mobileTrayCols: 6,
+    mobileBoardTop: 12,
+    mobileRowGap: 18,
+    mobileTrayOffset: 18,
+    mobileTrayHeightTrim: 27
+  },
+  2: {
+    name: "長方形",
+    rows: Array(6).fill("##########"),
+    clearRule: "solution",
+    showAnswerCount: true,
+    solutionFile: "./pentomino-solutions.json",
+    nextStage: null,
+    legacyStorage: true,
+    compactMobileLayout: false,
+    mobileTrayCols: 4,
+    mobileBoardTop: 18,
+    mobileRowGap: 25,
+    mobileTrayOffset: 34,
+    mobileTrayHeightTrim: 45
+  }
+};
+
+const STAGE_ID = STAGES[requestedStage] ? requestedStage : 1;
+const STAGE = STAGES[STAGE_ID];
+const COLS = STAGE.rows[0].length;
+const ROWS = STAGE.rows.length;
+
+if (!STAGE.rows.every(row => row.length === COLS)) {
+  throw new Error(`ステージ${STAGE_ID}の盤面の横幅が一致していません`);
+}
+
 const BOARD_CELLS = [];
 const BOARD_MASK = new Set();
-if (STAGE_ID === 1) {
-  ROCKET_ROWS.forEach((row,y) => [...row].forEach((ch,x) => {
-    if (ch !== '.') {
-      BOARD_CELLS.push([x,y]);
-      BOARD_MASK.add(`${x},${y}`);
-    }
-  }));
-} else {
-  for (let y=0; y<ROWS; y++) for (let x=0; x<COLS; x++) {
+
+STAGE.rows.forEach((row,y) => [...row].forEach((ch,x) => {
+  if (ch !== '.') {
     BOARD_CELLS.push([x,y]);
     BOARD_MASK.add(`${x},${y}`);
   }
+}));
+
+if (BOARD_CELLS.length !== 60) {
+  console.error('盤面マスクのマス数が60ではありません:', BOARD_CELLS.length);
 }
-if (BOARD_CELLS.length !== 60) console.error('盤面マスクのマス数が60ではありません:', BOARD_CELLS.length);
 function boardPath(targetCtx,x,y,size) {
   targetCtx.beginPath();
   for (const [cx,cy] of BOARD_CELLS) targetCtx.rect(x+cx*size,y+cy*size,size,size);
@@ -467,8 +507,8 @@ const mode = params.get('mode') || 'beginner';
 const isBeginner = mode !== 'advanced';
 const STORAGE_KEY = `pentomino-${isBeginner ? 'beginner' : 'advanced'}-stage-${STAGE_ID}-data-v1`;
 
-// ステージ1は解答数を表示しない。上級も従来どおり非表示。
-if (!isBeginner || STAGE_ID === 1) {
+// ステージ設定に従って解答数の表示を切り替える。
+if (!isBeginner || !STAGE.showAnswerCount) {
   document.querySelector('.answer-counter').hidden = true;
 }
 
@@ -484,7 +524,7 @@ function absoluteCellsKey(cells){
 
 async function loadSolutions(){
   try{
-    const response = await fetch('./pentomino-solutions.json', {cache:'no-store'});
+    const response = await fetch(STAGE.solutionFile, {cache:'no-store'});
     if(!response.ok) throw new Error('HTTP '+response.status);
     const data = await response.json();
     if(data.format !== 'pentomino-solutions-v1' || !Array.isArray(data.solutions)){
@@ -512,15 +552,9 @@ async function loadSolutions(){
 function updateAnswerCount(){
   const placed = pieces.filter(p=>p.placed);
 
-  // ステージ1はマスク内に12ピースすべてが置かれたらクリア
-  if (STAGE_ID === 1) {
-    if (placed.length === 12 && !clearPopup.classList.contains('show') && !suppressInitialClear) startClearPopup();
-    return;
-  }
-
-  // ステージ2の上級は解答データを使わず、全ピース配置でクリア演出へ進む
-  if (!isBeginner) {
-    if (placed.length === 12 && !clearPopup.classList.contains('show')&& !suppressInitialClear) {
+  // 全ピース配置でクリアするステージ、または上級モード
+  if (STAGE.clearRule === 'all-pieces' || !isBeginner) {
+    if (placed.length === 12 && !clearPopup.classList.contains('show') && !suppressInitialClear) {
       startClearPopup();
     }
     return;
@@ -574,7 +608,7 @@ function loadGameData(){
     let raw = localStorage.getItem(STORAGE_KEY);
 
     // 旧バージョンの保存データは初級モードへ引き継ぐ
-    if (!raw && isBeginner && STAGE_ID === 2) {
+    if (!raw && isBeginner && STAGE.legacyStorage) {
       raw = localStorage.getItem('pentomino-game-data-v1');
     }
     if(!raw) return;
@@ -646,23 +680,23 @@ function resize() {
   }else{
     layoutWidth=Math.max(260,Math.min(canvas.parentElement.clientWidth-8,860));
   }
-  trayCols = isMobile ? (STAGE_ID === 1 ? 6 : 4) : 6;
+  trayCols = isMobile ? STAGE.mobileTrayCols : 6;
   dpr=window.devicePixelRatio||1;
   const trayRows=Math.ceil(pieces.length/trayCols);
-  boardY=isMobile?(STAGE_ID===1?12:18):44;
+  boardY=isMobile?STAGE.mobileBoardTop:44;
 
-  if (isMobile && STAGE_ID === 1) {
+  if (isMobile && STAGE.compactMobileLayout) {
     const slot=(layoutWidth-24)/trayCols;
     mini=Math.max(8,Math.min(12,(slot-8)/5));
-    const rowStep=5*mini+18;
+    const rowStep=5*mini+STAGE.mobileRowGap;
     const availableCell=(layoutHeight-boardY-18-trayRows*rowStep-12)/ROWS;
     cell=Math.max(12,Math.min(36,(layoutWidth-34)/COLS,availableCell));
   } else {
     cell=Math.min(isMobile?36:54,(layoutWidth-(isMobile?14:34))/COLS);
     mini=isMobile?Math.max(10,Math.min(14,cell*.48)):Math.max(12,Math.min(25,cell*.48));
   }
-  const rowStep=5*mini+(isMobile&&STAGE_ID===1?18:(isMobile?25:30));
-  trayY=boardY+ROWS*cell+(isMobile?(STAGE_ID===1?18:34):58);
+  const rowStep=5*mini+(isMobile?STAGE.mobileRowGap:30);
+  trayY=boardY+ROWS*cell+(isMobile?STAGE.mobileTrayOffset:58);
   if(!isMobile) layoutHeight=trayY+trayRows*rowStep+24;
   boardX=(layoutWidth-COLS*cell)/2+4;
 
@@ -683,7 +717,7 @@ function trayOrigin(p) {
   const slot=(layoutWidth-24)/trayCols;
   const d=dims(p.cells);
   const isMobile=window.matchMedia('(max-width: 600px)').matches;
-  const rowStep=5*mini+(isMobile&&STAGE_ID===1?18:(isMobile?25:30));
+  const rowStep=5*mini+(isMobile?STAGE.mobileRowGap:30);
   return{x:12+col*slot+(slot-d.w*mini)/2,y:trayY+row*rowStep};
 }
 function getPieceAt(px,py){
@@ -844,8 +878,8 @@ function draw(){
  }
  // Tray background
  const isMobile=window.matchMedia('(max-width: 600px)').matches;
- const trayRows=Math.ceil(pieces.length/trayCols),rowStep=5*mini+(isMobile&&STAGE_ID===1?18:(isMobile?25:30));
- const trayH=trayRows*rowStep-(isMobile&&STAGE_ID===1?27:45);
+ const trayRows=Math.ceil(pieces.length/trayCols),rowStep=5*mini+(isMobile?STAGE.mobileRowGap:30);
+ const trayH=trayRows*rowStep-(isMobile?STAGE.mobileTrayHeightTrim:45);
  ctx.save();ctx.shadowColor='rgba(82,76,65,.10)';ctx.shadowBlur=8;ctx.shadowOffsetY=2;ctx.fillStyle='#faf8f2';ctx.strokeStyle='#e5e0d6';ctx.lineWidth=1;
  ctx.beginPath();ctx.roundRect(7,trayY-9,layoutWidth-14,trayH+18,14);ctx.fill();ctx.stroke();ctx.restore();
  // 盤面上のクッションを1個ずつ集める
@@ -1329,12 +1363,12 @@ function closeClearPopup(){
 }
 
 const clearNextBtn=document.getElementById('clearNext');
-if (STAGE_ID === 1) {
+if (STAGE.nextStage !== null) {
   clearNextBtn.style.display='inline-flex';
   clearNextBtn.addEventListener('click',()=>{
     const nextParams=new URLSearchParams(location.search);
     nextParams.set('mode',mode);
-    nextParams.set('stage','2');
+    nextParams.set('stage',String(STAGE.nextStage));
     location.href=`./game.html?${nextParams.toString()}`;
   });
 }
@@ -1451,7 +1485,7 @@ resetBtn.addEventListener('click',()=>{
 undoBtn.addEventListener('click',undo);
 // 前回のゲームデータと解答データを読み込む
 loadGameData();
-if (isBeginner && STAGE_ID === 2) {
+if (isBeginner && STAGE.solutionFile) {
   loadSolutions();
 } else {
   updateAnswerCount();
