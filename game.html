@@ -413,6 +413,7 @@ const pieces=definitions.map(([name,cells,color],id)=>({id,name,cells:cells.map(
 
 // ステージ設定
 const params = new URLSearchParams(location.search);
+const isBuilder = params.get('builder') === '1';
 const requestedStage = Number(params.get('stage') || 1);
 
 const FISH_ROWS = [
@@ -439,6 +440,23 @@ const ROCKET_ROWS = [
   "..TLFFFN..",
   "LLLLFIIIII"
 ];
+
+// ステージ作成用：10列×15行の全面盤面
+const BUILDER_STAGE = {
+  name: "ステージ作成",
+  rows: Array(15).fill("##########"),
+  clearRule: "none",
+  showAnswerCount: false,
+  solutionFile: null,
+  nextStage: null,
+  legacyStorage: false,
+  compactMobileLayout: true,
+  mobileTrayCols: 6,
+  mobileBoardTop: 10,
+  mobileRowGap: 8,
+  mobileTrayOffset: 12,
+  mobileTrayHeightTrim: 20
+};
 
 // 盤面は文字列の配列で定義する。
 // "." は空白、それ以外の文字は盤面のマスとして扱う。
@@ -491,7 +509,8 @@ const STAGES = {
 };
 
 const STAGE_ID = STAGES[requestedStage] ? requestedStage : 1;
-const STAGE = STAGES[STAGE_ID];
+const STAGE = isBuilder ? BUILDER_STAGE : STAGES[STAGE_ID];
+if (isBuilder) document.title = 'ステージ作成｜ペントミノ・パズル';
 const COLS = STAGE.rows[0].length;
 const ROWS = STAGE.rows.length;
 
@@ -509,8 +528,11 @@ STAGE.rows.forEach((row,y) => [...row].forEach((ch,x) => {
   }
 }));
 
-if (BOARD_CELLS.length !== 60) {
+if (!isBuilder && BOARD_CELLS.length !== 60) {
   console.error('盤面マスクのマス数が60ではありません:', BOARD_CELLS.length);
+}
+if (isBuilder && BOARD_CELLS.length !== 150) {
+  console.error('作成用盤面のマス数が150ではありません:', BOARD_CELLS.length);
 }
 function boardPath(targetCtx,x,y,size) {
   targetCtx.beginPath();
@@ -531,10 +553,12 @@ function restoreState(state){
 
 const mode = params.get('mode') || 'beginner';
 const isBeginner = mode !== 'advanced';
-const STORAGE_KEY = `pentomino-${isBeginner ? 'beginner' : 'advanced'}-stage-${STAGE_ID}-data-v1`;
+const STORAGE_KEY = isBuilder
+  ? 'pentomino-stage-builder-data-v1'
+  : `pentomino-${isBeginner ? 'beginner' : 'advanced'}-stage-${STAGE_ID}-data-v1`;
 
 // ステージ設定に従って解答数の表示を切り替える。
-if (!isBeginner || !STAGE.showAnswerCount) {
+if (isBuilder || !isBeginner || !STAGE.showAnswerCount) {
   document.querySelector('.answer-counter').hidden = true;
 }
 
@@ -576,6 +600,9 @@ async function loadSolutions(){
 
 // 置かれているピースすべてと一致する解答だけを数える（未完成時は候補数）
 function updateAnswerCount(){
+  // ステージ作成モードでは完成判定・クリア演出を行わない
+  if (isBuilder) return;
+
   const placed = pieces.filter(p=>p.placed);
 
   // 全ピース配置でクリアするステージ、または上級モード

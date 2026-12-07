@@ -73,6 +73,30 @@ main{
   <p class="footer">PENTOMINO PUZZLE</p>
 </main>
 <script>
+// ロゴを短時間に5回タップすると、隠しステージ作成画面へ移動
+(() => {
+  const logo = document.querySelector('.logo');
+  if (!logo) return;
+
+  let taps = 0;
+  let resetTimer = null;
+
+  logo.addEventListener('click', () => {
+    taps++;
+
+    if (resetTimer) clearTimeout(resetTimer);
+    resetTimer = setTimeout(() => {
+      taps = 0;
+      resetTimer = null;
+    }, 2500);
+
+    if (taps >= 5) {
+      location.href = './game.html?builder=1';
+    }
+  });
+})();
+</script>
+<script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
     try {
