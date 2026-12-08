@@ -1538,7 +1538,28 @@ if (STAGE.nextStage !== null) {
     location.href=`./game.html?${nextParams.toString()}`;
   });
 }
-document.getElementById('clearReplay').addEventListener('click',clearPlay);
+const clearReplayBtn = document.getElementById('clearReplay');
+
+// 全ステージ共通で「最初から」にする
+clearReplayBtn.textContent = '最初から';
+
+clearReplayBtn.addEventListener('click',()=>{
+  try {
+    // ステージ1の盤面データを初期化
+    const firstStageKey =
+      `pentomino-${isBeginner ? 'beginner' : 'advanced'}-stage-1-data-v1`;
+
+    localStorage.removeItem(firstStageKey);
+  } catch(error) {
+    console.warn('ステージ1のデータを初期化できませんでした', error);
+  }
+
+  const restartParams = new URLSearchParams(location.search);
+  restartParams.set('mode', mode);
+  restartParams.set('stage', '1');
+
+  location.href = `./game.html?${restartParams.toString()}`;
+});
 document.getElementById('clearClose').addEventListener('click',closeClearPopup);
 function updateStatus(){
  rotateBtn.disabled=!selected;
