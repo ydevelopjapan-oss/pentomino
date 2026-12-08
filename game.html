@@ -999,7 +999,7 @@ function draw(){
  ctx.save();
  boardPath(ctx,boardX,boardY,cell);
  ctx.clip();
- ctx.fillStyle='#f8f6f0';
+ ctx.fillStyle='#eef0eb';
  for (const [x,y] of BOARD_CELLS) ctx.fillRect(boardX+x*cell,boardY+y*cell,cell,cell);
  if(boardTexture.complete&&boardTexture.naturalWidth){
    ctx.globalAlpha=.12;
