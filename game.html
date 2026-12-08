@@ -1550,8 +1550,9 @@ clearReplayBtn.addEventListener('click',()=>{
       `pentomino-${isBeginner ? 'beginner' : 'advanced'}-stage-1-data-v1`;
 
     localStorage.removeItem(firstStageKey);
+    localStorage.setItem(PROGRESS_KEY, '1');
   } catch(error) {
-    console.warn('ステージ1のデータを初期化できませんでした', error);
+    console.warn('最初からの初期化に失敗しました', error);
   }
 
   const restartParams = new URLSearchParams(location.search);
