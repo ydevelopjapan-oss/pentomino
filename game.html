@@ -1489,9 +1489,11 @@ function clearResize(){
 function startClearPopup(){
   // クリアした時点で次のステージを記録し、完成済み盤面は保存先から削除する。
   // クリア演出中にアプリを終了しても、次回は次のステージから始まる。
-  if (!isBuilder && STAGE.nextStage !== null) {
+  if (!isBuilder){
     try {
-      localStorage.setItem(PROGRESS_KEY, String(STAGE.nextStage));
+      if(STAGE.nextStage !== null){
+        localStorage.setItem(PROGRESS_KEY, String(STAGE.nextStage));
+						}
       localStorage.removeItem(STORAGE_KEY);
     } catch (error) {
       console.warn('次のステージへの進行状況を保存できませんでした', error);
