@@ -430,43 +430,6 @@ if (!isBuilder) {
   }
 }
 const hadProgressRecord = savedStage !== null;
-// 進行状況の記録がまだない旧バージョンからの移行時は、
-// 旧保存データのうち全ピース配置済みのステージを順に確認する。
-let inferredStage = 1;
-let foundCompletedOldStage = false;
-if (!isBuilder && !hadProgressRecord) {
-  for (const [stageNumber, stageConfig] of Object.entries(STAGES)) {
-    if (stageConfig.clearRule !== 'all-pieces' || stageConfig.nextStage === null) break;
-    try {
-      const oldKey = `pentomino-${isBeginner ? 'beginner' : 'advanced'}-stage-${stageNumber}-data-v1`;
-      const oldData = JSON.parse(localStorage.getItem(oldKey) || 'null');
-      if (
-        oldData &&
-        oldData.version === 1 &&
-        Array.isArray(oldData.pieces) &&
-        oldData.pieces.length === 12 &&
-        oldData.pieces.every(piece => piece && piece.placed === true)
-      ) {
-        inferredStage = stageConfig.nextStage;
-        foundCompletedOldStage = true;
-        // 旧仕様で残っていたクリア済みステージの盤面データを整理する。
-        localStorage.removeItem(oldKey);
-      } else {
-        break;
-      }
-    } catch (error) {
-      break;
-    }
-  }
-}
-// 保存済み進行状況を最優先。新規利用時は旧データから推定し、
-// それもなければURLのstage指定、最後にステージ1を使う。
-const requestedStage = Number(
-  savedStage ||
-  (foundCompletedOldStage ? inferredStage : null) ||
-  params.get('stage') ||
-  1
-);
 const ROBOT_ROWS = [
   "###....#.",
   "#...#..##",
@@ -588,7 +551,43 @@ const STAGES = {
     mobileTrayHeightTrim: 45
   }
 };
-
+// 進行状況の記録がまだない旧バージョンからの移行時は、
+// 旧保存データのうち全ピース配置済みのステージを順に確認する。
+let inferredStage = 1;
+let foundCompletedOldStage = false;
+if (!isBuilder && !hadProgressRecord) {
+  for (const [stageNumber, stageConfig] of Object.entries(STAGES)) {
+    if (stageConfig.clearRule !== 'all-pieces' || stageConfig.nextStage === null) break;
+    try {
+      const oldKey = `pentomino-${isBeginner ? 'beginner' : 'advanced'}-stage-${stageNumber}-data-v1`;
+      const oldData = JSON.parse(localStorage.getItem(oldKey) || 'null');
+      if (
+        oldData &&
+        oldData.version === 1 &&
+        Array.isArray(oldData.pieces) &&
+        oldData.pieces.length === 12 &&
+        oldData.pieces.every(piece => piece && piece.placed === true)
+      ) {
+        inferredStage = stageConfig.nextStage;
+        foundCompletedOldStage = true;
+        // 旧仕様で残っていたクリア済みステージの盤面データを整理する。
+        localStorage.removeItem(oldKey);
+      } else {
+        break;
+      }
+    } catch (error) {
+      break;
+    }
+  }
+}
+// 保存済み進行状況を最優先。新規利用時は旧データから推定し、
+// それもなければURLのstage指定、最後にステージ1を使う。
+const requestedStage = Number(
+  savedStage ||
+  (foundCompletedOldStage ? inferredStage : null) ||
+  params.get('stage') ||
+  1
+);
 const STAGE_ID = STAGES[requestedStage] ? requestedStage : 1;
 const STAGE = isBuilder ? BUILDER_STAGE : STAGES[STAGE_ID];
 if (!isBuilder) {
