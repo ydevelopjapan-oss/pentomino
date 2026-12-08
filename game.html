@@ -414,7 +414,59 @@ const pieces=definitions.map(([name,cells,color],id)=>({id,name,cells:cells.map(
 // ステージ設定
 const params = new URLSearchParams(location.search);
 const isBuilder = params.get('builder') === '1';
-const requestedStage = Number(params.get('stage') || 1);
+const mode = params.get('mode') || 'beginner';
+const isBeginner = mode !== 'advanced';
+const PROGRESS_KEY = `pentomino-${isBeginner ? 'beginner' : 'advanced'}-current-stage-v1`;
+let savedStage = null;
+if (!isBuilder) {
+  try {
+    const storedValue = localStorage.getItem(PROGRESS_KEY);
+    const storedStage = Number(storedValue);
+    if (storedValue !== null && Number.isInteger(storedStage) && storedStage > 0) {
+      savedStage = storedStage;
+    }
+  } catch (error) {
+    console.warn('ステージ進行状況を読み込めませんでした', error);
+  }
+}
+const hadProgressRecord = savedStage !== null;
+// 進行状況の記録がまだない旧バージョンからの移行時は、
+// 旧保存データのうち全ピース配置済みのステージを順に確認する。
+let inferredStage = 1;
+let foundCompletedOldStage = false;
+if (!isBuilder && !hadProgressRecord) {
+  for (const [stageNumber, stageConfig] of Object.entries(STAGES)) {
+    if (stageConfig.clearRule !== 'all-pieces' || stageConfig.nextStage === null) break;
+    try {
+      const oldKey = `pentomino-${isBeginner ? 'beginner' : 'advanced'}-stage-${stageNumber}-data-v1`;
+      const oldData = JSON.parse(localStorage.getItem(oldKey) || 'null');
+      if (
+        oldData &&
+        oldData.version === 1 &&
+        Array.isArray(oldData.pieces) &&
+        oldData.pieces.length === 12 &&
+        oldData.pieces.every(piece => piece && piece.placed === true)
+      ) {
+        inferredStage = stageConfig.nextStage;
+        foundCompletedOldStage = true;
+        // 旧仕様で残っていたクリア済みステージの盤面データを整理する。
+        localStorage.removeItem(oldKey);
+      } else {
+        break;
+      }
+    } catch (error) {
+      break;
+    }
+  }
+}
+// 保存済み進行状況を最優先。新規利用時は旧データから推定し、
+// それもなければURLのstage指定、最後にステージ1を使う。
+const requestedStage = Number(
+  savedStage ||
+  (foundCompletedOldStage ? inferredStage : null) ||
+  params.get('stage') ||
+  1
+);
 const ROBOT_ROWS = [
   "###....#.",
   "#...#..##",
@@ -539,6 +591,13 @@ const STAGES = {
 
 const STAGE_ID = STAGES[requestedStage] ? requestedStage : 1;
 const STAGE = isBuilder ? BUILDER_STAGE : STAGES[STAGE_ID];
+if (!isBuilder) {
+  try {
+    localStorage.setItem(PROGRESS_KEY, String(STAGE_ID));
+  } catch (error) {
+    console.warn('ステージ進行状況を保存できませんでした', error);
+  }
+}
 if (isBuilder) document.title = 'ステージ作成｜ペントミノ・パズル';
 const COLS = STAGE.rows[0].length;
 const ROWS = STAGE.rows.length;
@@ -580,8 +639,6 @@ function restoreState(state){
 // ゲームデータの保存・復元
 // ==============================
 
-const mode = params.get('mode') || 'beginner';
-const isBeginner = mode !== 'advanced';
 const STORAGE_KEY = isBuilder
   ? 'pentomino-stage-builder-data-v1'
   : `pentomino-${isBeginner ? 'beginner' : 'advanced'}-stage-${STAGE_ID}-data-v1`;
@@ -719,6 +776,23 @@ function loadGameData(){
     );
 
     if(!valid) return;
+
+    // 旧バージョンで保存された「全ピース配置済み」の盤面は、
+    // すでにクリアしたステージとして扱い、次のステージへ移行する。
+    if (
+      !isBuilder &&
+      !hadProgressRecord &&
+      STAGE.nextStage !== null &&
+      data.pieces.every(piece => piece.placed)
+    ) {
+      localStorage.setItem(PROGRESS_KEY, String(STAGE.nextStage));
+      localStorage.removeItem(STORAGE_KEY);
+      const nextParams = new URLSearchParams();
+      nextParams.set('mode', mode);
+      nextParams.set('stage', String(STAGE.nextStage));
+      location.replace(`./game.html?${nextParams.toString()}`);
+      return;
+    }
 
     // データを復元
     data.pieces.forEach((s,i) => {
@@ -1414,6 +1488,17 @@ function clearResize(){
 }
 
 function startClearPopup(){
+  // クリアした時点で次のステージを記録し、完成済み盤面は保存先から削除する。
+  // クリア演出中にアプリを終了しても、次回は次のステージから始まる。
+  if (!isBuilder && STAGE.nextStage !== null) {
+    try {
+      localStorage.setItem(PROGRESS_KEY, String(STAGE.nextStage));
+      localStorage.removeItem(STORAGE_KEY);
+    } catch (error) {
+      console.warn('次のステージへの進行状況を保存できませんでした', error);
+    }
+  }
+
   // 本編の完成盤面をアニメーション用データにする
   clearPieces=pieces.map(p=>({
     id:p.id,
