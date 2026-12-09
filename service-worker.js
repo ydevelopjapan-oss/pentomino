@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pentomino-v21';
+const CACHE_NAME = 'pentomino-v22';
 
 const FILES_TO_CACHE = [
   './',
