@@ -445,17 +445,6 @@ const ROBOT_ROWS = [
   "..#....#.",
   "..#....#."
 ];
-const FISH_ROWS = [
-  "...........T....",
-  "...........T....",
-  "...WYYYYNNTTT...",
-  "...WWYUUXNNNF...",
-  "...ZWWUXXXFFF...",
-  "...ZZZUUXPPFLLLL",
-  "IIIIIZVVVPPPL...",
-  "........V.......",
-  "........V......."
-];
 const ROCKET_ROWS = [
   "....PP....",
   "...ZPPP...",
@@ -505,28 +494,13 @@ const STAGES = {
   mobileTrayOffset: 18,
   mobileTrayHeightTrim: 27
 },
- 2: {
-  name: "魚",
-  rows: FISH_ROWS,
-  clearRule: "all-pieces",
-  showAnswerCount: false,
-  solutionFile: null,
-  nextStage: 3,
-  legacyStorage: false,
-  compactMobileLayout: true,
-  mobileTrayCols: 6,
-  mobileBoardTop: 12,
-  mobileRowGap: 18,
-  mobileTrayOffset: 18,
-  mobileTrayHeightTrim: 27
-},
-  3: {
+  2: {
     name: "ロケット",
     rows: ROCKET_ROWS,
     clearRule: "all-pieces",
     showAnswerCount: false,
     solutionFile: null,
-    nextStage: 4,
+    nextStage: 3,
     legacyStorage: false,
     compactMobileLayout: true,
     mobileTrayCols: 6,
@@ -535,7 +509,7 @@ const STAGES = {
     mobileTrayOffset: 18,
     mobileTrayHeightTrim: 27
   },
-  4: {
+  3: {
     name: "長方形",
     rows: Array(6).fill("##########"),
     clearRule: "solution",
