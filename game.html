@@ -480,12 +480,12 @@ const BUILDER_STAGE = {
 // "." は空白、それ以外の文字は盤面のマスとして扱う。
 const STAGES = {
   1: {
-  name: "ロボット",
-  rows: ROBOT_ROWS,
-  clearRule: "all-pieces",
-  showAnswerCount: false,
-  solutionFile: null,
-  nextStage: 2,
+    name: "ロボット",
+    rows: ROBOT_ROWS,
+    clearRule: "all-pieces",
+    showAnswerCount: false,
+    solutionFile: "./solutions/stage1.json",
+    nextStage: 2,
   legacyStorage: false,
   compactMobileLayout: true,
   mobileTrayCols: 6,
@@ -499,7 +499,7 @@ const STAGES = {
     rows: ROCKET_ROWS,
     clearRule: "all-pieces",
     showAnswerCount: false,
-    solutionFile: null,
+    solutionFile: "./solutions/stage2.json",
     nextStage: 3,
     legacyStorage: false,
     compactMobileLayout: true,
@@ -633,6 +633,9 @@ function absoluteCellsKey(cells){
 
 async function loadSolutions(){
   try{
+    if (!STAGE.solutionFile) {
+      throw new Error(`ステージ${STAGE_ID}の解答ファイルが設定されていません`);
+    }
     const response = await fetch(STAGE.solutionFile, {cache:'no-store'});
     if(!response.ok) throw new Error('HTTP '+response.status);
     const data = await response.json();
@@ -651,7 +654,7 @@ async function loadSolutions(){
     suppressInitialClear = false;
   }catch(error){
     answerCountEl.textContent = '読込エラー';
-    answerNoteEl.textContent = 'pentomino-solutions.json を同じフォルダに置いてください';
+    answerNoteEl.textContent = `${STAGE.solutionFile || 'STAGESのsolutionFile設定'} を確認してください`;
     console.error('解答データを読み込めませんでした', error);
     suppressInitialClear = false;
   }
@@ -664,8 +667,9 @@ function updateAnswerCount(){
 
   const placed = pieces.filter(p=>p.placed);
 
-  // 全ピース配置でクリアするステージ、または上級モード
-  if (STAGE.clearRule === 'all-pieces' || !isBeginner) {
+  // 上級モードは12ピースすべての配置でクリア
+  // 初級モードは全ステージで解答データとの一致を判定する
+  if (!isBeginner) {
     if (placed.length === 12 && !clearPopup.classList.contains('show') && !suppressInitialClear) {
       startClearPopup();
     }
@@ -1649,7 +1653,8 @@ resetBtn.addEventListener('click',()=>{
 undoBtn.addEventListener('click',undo);
 // 前回のゲームデータと解答データを読み込む
 loadGameData();
-if (isBeginner && STAGE.solutionFile) {
+if (isBeginner) {
+  // 初級はステージ設定で指定された解答データを必ず読み込む
   loadSolutions();
 } else {
   updateAnswerCount();
