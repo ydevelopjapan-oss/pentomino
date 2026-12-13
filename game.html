@@ -822,7 +822,7 @@ function resize() {
     const slot=(layoutWidth-24)/trayCols;
     mini=Math.max(8,Math.min(12,(slot-8)/5));
     const rowStep=5*mini+STAGE.mobileRowGap;
-	const counterSpace = 65;
+	const counterSpace = 35;
     const availableCell=(layoutHeight-boardY-18-trayRows*rowStep-12-counterSpace)/ROWS;
     cell=Math.max(12,Math.min(36,(layoutWidth-34)/COLS,availableCell));
   } else {
