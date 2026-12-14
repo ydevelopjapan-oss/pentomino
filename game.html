@@ -458,6 +458,17 @@ const ROCKET_ROWS = [
   "..TLFFFN..",
   "LLLLFIIIII"
 ];
+const ANIMAL_ROWS = [
+  ".###.......",
+  "####.......",
+  ".###.....#.",
+  ".###..#####",
+  ".##########",
+  ".#########.",
+  ".#########.",
+  ".#########.",
+  ".##.....##."
+];
 
 // ステージ作成用：10列×15行の全面盤面
 const BUILDER_STAGE = {
@@ -510,6 +521,21 @@ const STAGES = {
     mobileTrayHeightTrim: 27
   },
   3: {
+    name: "動物",
+    rows: ANIMAL_ROWS,
+    clearRule: "all-pieces",
+    showAnswerCount: true,
+    solutionFile: "./solutions/animal.json",
+    nextStage: 4,
+    legacyStorage: false,
+    compactMobileLayout: true,
+    mobileTrayCols: 4,
+    mobileBoardTop: 18,
+    mobileRowGap: 25,
+    mobileTrayOffset: 34,
+    mobileTrayHeightTrim: 45
+  },
+  4: {
     name: "長方形",
     rows: Array(6).fill("##########"),
     clearRule: "solution",
